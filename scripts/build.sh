@@ -20,8 +20,13 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m 755 "$bin_dir/SpotLite" "$app/Contents/MacOS/SpotLite"
 install -m 644 Resources/Info.plist "$app/Contents/Info.plist"
 install -m 644 Resources/SpotLite.icns "$app/Contents/Resources/SpotLite.icns"
-if [ "${SPOTLITE_APP_SANDBOX:-1}" = 1 ]; then
-    codesign --force --sign - --entitlements Resources/Sandbox.entitlements "$app"
-else
-    codesign --force --sign - "$app"
+install -m 644 LICENSE.txt "$app/Contents/Resources/LICENSE.txt"
+
+set --
+if [ "$configuration" = release ]; then
+    set -- --options runtime
 fi
+if [ "${SPOTLITE_APP_SANDBOX:-1}" = 1 ]; then
+    set -- "$@" --entitlements Resources/Sandbox.entitlements
+fi
+codesign --force --sign - "$@" "$app"

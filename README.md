@@ -8,6 +8,16 @@ While Recents is visible, **⌘1** through **⌘5** open the corresponding app f
 
 On first launch, the welcome screen includes a guide and lets you choose an activation shortcut before opening the launcher. Type `?` in the launcher to see the guide again.
 
+## Install with Homebrew
+
+SpotLite requires an Apple silicon Mac with macOS 27 or later.
+
+```sh
+brew install --cask emtxt/tap/spotlite
+```
+
+The release is ad hoc signed and unnotarized. Open SpotLite from Applications. If macOS blocks it, open **System Settings → Privacy & Security** and choose **Open Anyway** if you trust the release. [Apple’s instructions for approving an app](https://support.apple.com/en-us/102445)
+
 ## Calculator
 
 Start a query with `=` to see the result as you type. Try `=2 + 3 * 4`, `=sqrt(81)`, or `=2^8`. Press **Return** to copy the result to the clipboard and close the launcher.

@@ -63,7 +63,9 @@ struct ShortcutSettingsTests {
         (kVK_ANSI_Comma, ","),
         (kVK_ANSI_Q, "Q"),
         (kVK_Return, "Return"),
-        (kVK_ANSI_KeypadEnter, "Return")
+        (kVK_ANSI_KeypadEnter, "Return"),
+        (kVK_ANSI_1, "1"),
+        (kVK_ANSI_Keypad5, "5")
     ])
     func reservedCommandsCannotReplaceTheLauncherShortcut(keyCode: Int, keyName: String) {
         withDefaults { defaults in
@@ -79,9 +81,10 @@ struct ShortcutSettingsTests {
         }
     }
 
-    @Test func previouslySavedCommandReturnRequiresChoosingAnotherShortcut() {
+    @Test(arguments: [(kVK_Return, "Return"), (kVK_ANSI_1, "1")])
+    func previouslySavedReservedCommandRequiresChoosingAnotherShortcut(keyCode: Int, keyName: String) {
         withDefaults { defaults in
-            let shortcut = ActivationShortcut(keyCode: UInt32(kVK_Return), modifiers: UInt32(cmdKey), keyName: "Return")
+            let shortcut = ActivationShortcut(keyCode: UInt32(keyCode), modifiers: UInt32(cmdKey), keyName: keyName)
             defaults.set(try? JSONEncoder().encode(shortcut), forKey: "activationShortcut")
             let settings = ShortcutSettings(defaults: defaults) { candidate in
                 #expect(candidate == alternative)

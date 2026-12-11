@@ -1,6 +1,19 @@
 import AppKit
 import Carbon
 
+enum RecentAppShortcut {
+    static func number(for keyCode: Int) -> Int? {
+        switch keyCode {
+        case kVK_ANSI_1, kVK_ANSI_Keypad1: 1
+        case kVK_ANSI_2, kVK_ANSI_Keypad2: 2
+        case kVK_ANSI_3, kVK_ANSI_Keypad3: 3
+        case kVK_ANSI_4, kVK_ANSI_Keypad4: 4
+        case kVK_ANSI_5, kVK_ANSI_Keypad5: 5
+        default: nil
+        }
+    }
+}
+
 struct ActivationShortcut: Codable, Equatable {
     static let modifierMask = UInt32(controlKey | optionKey | shiftKey | cmdKey)
     static let initial = Self(keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey), keyName: "Space")
@@ -26,7 +39,7 @@ struct ActivationShortcut: Codable, Equatable {
         guard modifiers == UInt32(cmdKey) else { return false }
         switch Int(keyCode) {
         case kVK_Return, kVK_ANSI_KeypadEnter: return true
-        default: return keyName == "," || keyName == "Q"
+        default: return keyName == "," || keyName == "Q" || RecentAppShortcut.number(for: Int(keyCode)) != nil
         }
     }
 

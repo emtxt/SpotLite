@@ -168,6 +168,10 @@ final class LauncherSession {
         mode == .apps && !hasQuery
     }
 
+    private var isShowingRecents: Bool {
+        isBrowsingApps && !showsAllApps
+    }
+
     func toggleAppList() -> Bool {
         guard isBrowsingApps, selectedIndex == nil else { return false }
         showsAllApps.toggle()
@@ -242,6 +246,17 @@ final class LauncherSession {
     func select(_ app: LaunchableApp) {
         guard let index = matches.firstIndex(where: { $0.url == app.url }) else { return }
         select(index: index)
+    }
+
+    func recentShortcutNumber(for app: LaunchableApp) -> Int? {
+        guard isShowingRecents else { return nil }
+        return matches.firstIndex(where: { $0.url == app.url }).map { $0 + 1 }
+    }
+
+    func selectRecentApp(number: Int) -> Bool {
+        guard isShowingRecents, number > 0, matches.indices.contains(number - 1) else { return false }
+        select(index: number - 1)
+        return true
     }
 
     func beginLaunch() -> LaunchableApp? {
@@ -617,6 +632,7 @@ struct LauncherView: View {
 
     private func gridCell(_ app: LaunchableApp) -> some View {
         let isSelected = session.selectedApp?.url == app.url
+        let shortcut = session.recentShortcutNumber(for: app)
 
         return Button {
             session.select(app)
@@ -632,6 +648,16 @@ struct LauncherView: View {
             .padding(.horizontal, 5)
             .frame(maxWidth: .infinity)
             .frame(height: LauncherLayout.gridCellHeight)
+            .overlay(alignment: .topTrailing) {
+                if let shortcut {
+                    Text("⌘\(shortcut)")
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .padding(5)
+                        .accessibilityHidden(true)
+                        .allowsHitTesting(false)
+                }
+            }
             .background {
                 if isSelected {
                     let shape = RoundedRectangle(cornerRadius: 12)
@@ -645,6 +671,7 @@ struct LauncherView: View {
         .buttonStyle(.plain)
         .focusable(false)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityHint(shortcut.map { "Press Command-\($0) to open" } ?? "")
         .help("\(app.name) (\(appLocation(app)))")
     }
 

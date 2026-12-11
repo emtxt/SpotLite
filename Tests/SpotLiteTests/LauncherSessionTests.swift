@@ -90,6 +90,32 @@ struct LauncherSessionTests {
         #expect(RecentApps(defaults: defaults).paths == [next.url.path])
     }
 
+    @Test func numberedShortcutsSelectOnlyVisibleRecents() {
+        let notes = app("Notes")
+        let safari = app("Safari")
+        let session = LauncherSession(apps: [notes, safari], recentAppPaths: [safari.url.path, notes.url.path])
+
+        #expect(session.recentShortcutNumber(for: safari) == 1)
+        #expect(session.recentShortcutNumber(for: notes) == 2)
+        #expect(!session.selectRecentApp(number: 0))
+        #expect(!session.selectRecentApp(number: 3))
+        #expect(session.selectRecentApp(number: 2))
+        #expect(session.selectedApp == notes)
+        #expect(session.selectRecentApp(number: 1))
+        #expect(session.beginLaunch() == safari)
+
+        session.query = "notes"
+        #expect(session.recentShortcutNumber(for: notes) == nil)
+        #expect(!session.selectRecentApp(number: 1))
+        #expect(session.selectedApp == notes)
+
+        session.query = ""
+        #expect(session.toggleAppList())
+        #expect(session.recentShortcutNumber(for: notes) == nil)
+        #expect(!session.selectRecentApp(number: 1))
+        #expect(session.selectedApp == nil)
+    }
+
     @Test func searchSelectsTheFirstMatchInTheRankedGrid() {
         let studio = app("Studio")
         let studioTools = app("Studio Tools")

@@ -4,6 +4,8 @@ SpotLite is a keyboard launcher for macOS Golden Gate 27. Press the activation s
 
 Search accepts partial names, initials such as `vsc` for Visual Studio Code, and small typos such as `safrai` for Safari. SpotLite looks in the system, shared, and per-user Applications folders, including their subfolders, and includes Finder.
 
+While Recents is visible, **⌘1** through **⌘5** open the corresponding app from left to right.
+
 ## Calculator
 
 Start a query with `=` to see the result as you type. Try `=2 + 3 * 4`, `=sqrt(81)`, or `=2^8`. Press **Return** to copy the result to the clipboard and close the launcher.

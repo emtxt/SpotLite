@@ -17,6 +17,11 @@ final class LauncherController: NSObject, NSWindowDelegate {
         panel.delegate = self
         panel.moveSelection = { [weak self] direction in self?.session?.moveSelection(direction) ?? false }
         panel.submit = { [weak self] in self?.submit() }
+        panel.openRecentApp = { [weak self] number in
+            guard let self, session?.selectRecentApp(number: number) == true else { return false }
+            launchSelectedApp()
+            return true
+        }
         panel.copyAllDictionaryEntries = { [weak self] in self?.copyAllDictionaryEntries() ?? false }
         panel.openDictionaryEntry = { [weak self] in self?.openDictionaryEntry() ?? false }
         panel.openSettings = openSettings
@@ -185,6 +190,7 @@ final class RecentApps {
 private final class LauncherPanel: NSPanel {
     var moveSelection: ((LauncherDirection) -> Bool)?
     var submit: (() -> Void)?
+    var openRecentApp: ((Int) -> Bool)?
     var copyAllDictionaryEntries: (() -> Bool)?
     var openDictionaryEntry: (() -> Bool)?
     var openSettings: (() -> Void)?
@@ -240,6 +246,10 @@ private final class LauncherPanel: NSPanel {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
         if modifiers == .command, isReturn(event), !isComposingText, openDictionaryEntry?() == true {
+            return true
+        }
+        if modifiers == .command, !isComposingText,
+           let number = RecentAppShortcut.number(for: Int(event.keyCode)), openRecentApp?(number) == true {
             return true
         }
         if modifiers == .command, event.charactersIgnoringModifiers == "," {

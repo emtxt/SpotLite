@@ -164,7 +164,8 @@ private final class LauncherPanel: NSPanel {
         )
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = true
+        // Keep the window shadow from adding a second outline around the glass.
+        hasShadow = false
         isFloatingPanel = true
         level = .floating
         collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient, .ignoresCycle]

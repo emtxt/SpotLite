@@ -279,6 +279,7 @@ struct LauncherView: View {
 
     var body: some View {
         let appearance = searchAppearance
+        let glassShape = RoundedRectangle(cornerRadius: LauncherLayout.panelCornerRadius, style: .circular)
 
         VStack(spacing: 0) {
             HStack(spacing: 14) {
@@ -307,7 +308,8 @@ struct LauncherView: View {
         }
         .frame(width: LauncherLayout.width)
         .fixedSize(horizontal: false, vertical: true)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: LauncherLayout.panelCornerRadius, style: .circular))
+        .glassEffect(.regular, in: glassShape)
+        .clipShape(glassShape)
         .defaultFocus($searchFocused, true)
         .onAppear { searchFocused = true }
         .onExitCommand(perform: dismiss)

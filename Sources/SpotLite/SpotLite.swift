@@ -15,9 +15,10 @@ enum SpotLite {
 @MainActor
 private final class AppDelegate: NSObject, NSApplicationDelegate {
     private let shortcut = GlobalShortcut()
+    private let recentApps = RecentApps()
     private lazy var settings = ShortcutSettings(register: shortcut.bind)
-    private lazy var settingsWindow = ShortcutSettingsWindow(settings: settings)
-    private lazy var launcher = LauncherController(openSettings: { [weak self] in self?.showSettings() })
+    private lazy var settingsWindow = ShortcutSettingsWindow(settings: settings, recentApps: recentApps)
+    private lazy var launcher = LauncherController(recentApps: recentApps) { [weak self] in self?.showSettings() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         shortcut.action = { [weak self] in

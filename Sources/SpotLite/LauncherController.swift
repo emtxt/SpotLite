@@ -7,10 +7,12 @@ import SwiftUI
 final class LauncherController: NSObject, NSWindowDelegate {
     private let panel = LauncherPanel()
     private let currencyRates = CurrencyRates()
+    private let recentApps: RecentApps
     private var session: LauncherSession?
     private var catalogTask: Task<Void, Never>?
 
-    init(openSettings: @escaping () -> Void) {
+    init(recentApps: RecentApps, openSettings: @escaping () -> Void) {
+        self.recentApps = recentApps
         super.init()
         panel.delegate = self
         panel.moveSelection = { [weak self] direction in self?.session?.moveSelection(direction) ?? false }
@@ -41,11 +43,12 @@ final class LauncherController: NSObject, NSWindowDelegate {
 
     private func present(apps: [LaunchableApp]) {
         // Give SwiftUI the catalog before measuring or showing the panel's first frame.
-        let session = LauncherSession(apps: apps, currencyRates: currencyRates)
+        let session = LauncherSession(apps: apps, recentAppPaths: recentApps.paths, currencyRates: currencyRates)
         self.session = session
         let host = NSHostingView(rootView: LauncherView(
             session: session,
             submit: { [weak self] in self?.submit() },
+            launchSelectedApp: { [weak self] in self?.launchSelectedApp() },
             dismiss: { [weak self] in self?.dismiss() },
             resize: { [weak self, weak session] height in
                 guard let self, let session, self.session === session else { return }
@@ -96,12 +99,16 @@ final class LauncherController: NSObject, NSWindowDelegate {
 
     private func submit() {
         guard let session else { return }
+        if session.toggleAppList() { return }
         if let text = session.copyableText {
             copyAndDismiss(text)
             return
         }
+        launchSelectedApp()
+    }
 
-        guard let app = session.beginLaunch() else { return }
+    private func launchSelectedApp() {
+        guard let session, let app = session.beginLaunch() else { return }
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
         configuration.createsNewApplicationInstance = false
@@ -109,7 +116,9 @@ final class LauncherController: NSObject, NSWindowDelegate {
         Task { [weak self] in
             do {
                 _ = try await NSWorkspace.shared.openApplication(at: app.url, configuration: configuration)
-                if self?.session === session { self?.dismiss() }
+                guard let self else { return }
+                recentApps.record(app)
+                if self.session === session { dismiss() }
             } catch {
                 session.failLaunch(app)
             }
@@ -145,6 +154,31 @@ final class LauncherController: NSObject, NSWindowDelegate {
         let clipboard = NSPasteboard.general
         clipboard.clearContents()
         if clipboard.setString(text, forType: .string) { dismiss() }
+    }
+}
+
+@MainActor
+@Observable
+final class RecentApps {
+    private static let key = "recentAppPaths"
+    private let defaults: UserDefaults
+    private(set) var paths: [String]
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        paths = defaults.stringArray(forKey: Self.key) ?? []
+    }
+
+    func record(_ app: LaunchableApp) {
+        let path = app.url.path
+        let updated = [path] + paths.filter { $0 != path }
+        paths = Array(updated.prefix(LauncherLayout.gridColumns))
+        defaults.set(paths, forKey: Self.key)
+    }
+
+    func clear() {
+        defaults.removeObject(forKey: Self.key)
+        paths = []
     }
 }
 

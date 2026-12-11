@@ -6,43 +6,125 @@ import Testing
 
 @MainActor
 struct LauncherSessionTests {
-    @Test func emptySearchShowsAllAppsAlphabeticallyWithoutSelectingOne() {
+    @Test func emptyHistoryShowsAllAppsAlphabeticallyAfterToggling() {
         let notes = app("Notes")
         let calculator = app("Calculator")
         let maps = app("Maps")
         let session = LauncherSession(apps: [notes, calculator, maps])
 
-        #expect(session.topMatch == nil)
-        #expect(Array(session.gridApps) == [calculator, maps, notes])
+        #expect(session.matches.isEmpty)
+        #expect(session.statusMessage == "No recent apps")
+        #expect(session.browseReturnLabel == "Show All Apps")
+        #expect(session.toggleAppList())
+        #expect(session.matches == [calculator, maps, notes])
+        #expect(session.browseReturnLabel == "Show Recent Apps")
         #expect(session.beginLaunch() == nil)
         #expect(session.moveSelection(.down))
+        #expect(session.browseReturnLabel == "Open App")
+        #expect(!session.toggleAppList())
         #expect(session.beginLaunch() == calculator)
     }
 
-    @Test func searchSeparatesTheTopMatchFromAllOtherRankedMatches() {
+    @Test func appListToggleRestoresTheCurrentListAfterSearch() {
+        let apps = (1...7).map { app("App \($0)") }
+        let session = LauncherSession(
+            apps: apps,
+            recentAppPaths: [apps[6].url.path, app("Missing").url.path, apps[5].url.path, apps[6].url.path]
+        )
+
+        #expect(session.matches == [apps[6], apps[5]])
+        #expect(session.selectedApp == nil)
+        #expect(session.moveSelection(.down))
+        #expect(session.selectedApp == apps[6])
+        #expect(session.moveSelection(.right))
+        #expect(session.moveSelection(.right))
+        #expect(session.selectedApp == apps[5])
+        #expect(session.browseReturnLabel == "Open App")
+        #expect(!session.toggleAppList())
+        #expect(session.beginLaunch() == apps[5])
+        session.failLaunch(apps[5])
+        session.query = "App"
+        #expect(session.browseReturnLabel == nil)
+        #expect(!session.toggleAppList())
+        #expect(session.matches == apps)
+        session.query = ""
+        #expect(session.matches == [apps[6], apps[5]])
+        #expect(session.selectedApp == nil)
+
+        #expect(session.toggleAppList())
+        #expect(session.matches == apps)
+        session.query = "App 3"
+        #expect(session.selectedApp == apps[2])
+        session.query = ""
+        #expect(session.matches == apps)
+        #expect(session.moveSelection(.down))
+        #expect(session.selectedApp == apps[0])
+        #expect(!session.toggleAppList())
+
+        session.query = "App"
+        session.query = ""
+        #expect(session.toggleAppList())
+        #expect(session.matches == [apps[6], apps[5]])
+        #expect(session.selectedApp == nil)
+    }
+
+    @Test func recentHistoryPersistsWithoutDuplicatesAndCanBeCleared() throws {
+        let suite = "SpotLiteRecentAppsTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let history = RecentApps(defaults: defaults)
+        let apps = (1...(LauncherLayout.gridColumns + 2)).map { app("App \($0)") }
+        for app in apps { history.record(app) }
+        history.record(apps[apps.count - 2])
+
+        let expected = [apps[apps.count - 2], apps[apps.count - 1]]
+            + Array(apps.dropLast(2).reversed().prefix(LauncherLayout.gridColumns - 2))
+        #expect(RecentApps(defaults: defaults).paths == expected.map(\.url.path))
+
+        history.clear()
+        #expect(history.paths.isEmpty)
+        #expect(RecentApps(defaults: defaults).paths.isEmpty)
+
+        let next = try #require(apps.first)
+        history.record(next)
+        #expect(RecentApps(defaults: defaults).paths == [next.url.path])
+    }
+
+    @Test func searchSelectsTheFirstMatchInTheRankedGrid() {
         let studio = app("Studio")
         let studioTools = app("Studio Tools")
         let visualStudio = app("Visual Studio")
         let session = LauncherSession(apps: [visualStudio, app("Safari"), studioTools, studio])
         session.query = "stud"
 
-        #expect(session.topMatch == studio)
-        #expect(Array(session.gridApps) == [studioTools, visualStudio])
+        #expect(session.matches == [studio, studioTools, visualStudio])
         #expect(session.selectedApp == studio)
         #expect(session.moveSelection(.down))
+        #expect(session.selectedApp == studio)
+        #expect(session.moveSelection(.right))
         #expect(session.selectedApp == studioTools)
         #expect(session.moveSelection(.right))
         #expect(session.selectedApp == visualStudio)
         #expect(session.moveSelection(.up))
-        #expect(session.selectedApp == studio)
-        #expect(session.moveSelection(.down))
+        #expect(session.selectedApp == visualStudio)
+        #expect(session.moveSelection(.left))
         #expect(session.beginLaunch() == studioTools)
+    }
+
+    @Test func firstMatchLaunchFailureAppearsBelowTheGrid() {
+        let notes = app("Notes")
+        let session = LauncherSession(apps: [notes])
+        session.query = "notes"
+        #expect(session.beginLaunch() == notes)
+        session.failLaunch(notes)
+        #expect(session.statusMessage == "Couldn’t open this app")
     }
 
     @Test func gridArrowsFollowRowsAndColumns() {
         let columns = LauncherLayout.gridColumns
         let apps = (1...(columns + 2)).map { app("App \($0)") }
         let session = LauncherSession(apps: apps)
+        #expect(session.toggleAppList())
 
         #expect(session.moveSelection(.right))
         #expect(session.selectedApp == apps[0])
@@ -63,16 +145,14 @@ struct LauncherSessionTests {
     @Test func clearingTheQueryRestoresTheGridAndClearsSelection() {
         let safari = app("Safari")
         let appleMusic = app("Apple Music")
-        let session = LauncherSession(apps: [safari, appleMusic])
+        let session = LauncherSession(apps: [safari, appleMusic], recentAppPaths: [appleMusic.url.path])
         session.query = "safari"
 
-        #expect(session.topMatch == safari)
-        #expect(session.gridApps.isEmpty)
-        #expect(!session.moveSelection(.left))
+        #expect(session.matches == [safari])
+        #expect(session.moveSelection(.left))
         #expect(session.selectedApp == safari)
         session.query = "  "
-        #expect(session.topMatch == nil)
-        #expect(Array(session.gridApps) == [appleMusic, safari])
+        #expect(session.matches == [appleMusic])
         #expect(session.selectedApp == nil)
     }
 
@@ -80,13 +160,13 @@ struct LauncherSessionTests {
         let calculator = app("Calculator")
         let session = LauncherSession(apps: [calculator])
         session.query = "calc"
-        #expect(session.topMatch == calculator)
+        #expect(session.selectedApp == calculator)
 
         session.query = "=sqrt(81)"
         #expect(session.mode == .calculator(.result("9")))
         #expect(session.copyableText == "9")
-        #expect(session.topMatch == nil)
-        #expect(session.gridApps.isEmpty)
+        #expect(session.selectedApp == nil)
+        #expect(session.matches.isEmpty)
         #expect(session.statusMessage == nil)
         #expect(session.beginLaunch() == nil)
 
@@ -97,26 +177,32 @@ struct LauncherSessionTests {
     }
 
     @Test func launcherFittingHeightFollowsResultsInsteadOfHostFrame() {
-        let session = LauncherSession(apps: [app("Notes")])
+        let notes = app("Notes")
+        let session = LauncherSession(apps: [notes], recentAppPaths: [notes.url.path])
         func fittingHeight(for session: LauncherSession, hostHeight: CGFloat) -> CGFloat {
-            let host = NSHostingView(rootView: LauncherView(session: session, submit: {}, dismiss: {}, resize: { _ in }))
+            let host = NSHostingView(rootView: LauncherView(
+                session: session, submit: {}, launchSelectedApp: {}, dismiss: {}, resize: { _ in }
+            ))
             host.frame = CGRect(x: 0, y: 0, width: LauncherLayout.width, height: hostHeight)
             return host.fittingSize.height
         }
 
         let emptySession = LauncherSession(apps: [])
         let statusHeight = fittingHeight(for: emptySession, hostHeight: 100)
-        #expect(emptySession.statusMessage == "No applications found")
+        #expect(emptySession.statusMessage == "No recent apps")
         #expect(statusHeight > 0)
 
         let gridHeight = fittingHeight(for: session, hostHeight: LauncherLayout.searchHeight)
         #expect(gridHeight == statusHeight - LauncherLayout.rowHeight + LauncherLayout.gridHeight(items: 1))
         #expect(gridHeight == fittingHeight(for: session, hostHeight: 500))
 
+        session.query = "notes"
+        let searchHeight = fittingHeight(for: session, hostHeight: gridHeight)
+        #expect(searchHeight < gridHeight)
+
         session.query = "=1+2"
         let calculatorHeight = fittingHeight(for: session, hostHeight: gridHeight)
-        #expect(calculatorHeight > statusHeight)
-        #expect(calculatorHeight < gridHeight)
+        #expect(calculatorHeight < searchHeight)
 
         session.query = "="
         #expect(session.mode == .calculator(.awaitingExpression))
@@ -168,11 +254,11 @@ struct LauncherSessionTests {
     @Test func dictionaryModeShowsAnEntryAndRestoresAppSearchWhenCleared() async {
         let safari = app("Safari")
         let entry = DictionaryEntry(source: "English", text: "A feeling of having experienced something before.")
-        let session = LauncherSession(apps: [safari])
+        let session = LauncherSession(apps: [safari], recentAppPaths: [safari.url.path])
         session.query = "  > déjà vu  "
 
         #expect(session.mode == .dictionary("déjà vu"))
-        #expect(session.gridApps.isEmpty)
+        #expect(session.matches.isEmpty)
         #expect(session.beginLaunch() == nil)
         #expect(session.copyableText == nil)
         await session.lookUp("déjà vu") { term in
@@ -188,7 +274,7 @@ struct LauncherSessionTests {
         #expect(session.dictionaryResult == nil)
         #expect(session.selectedDictionaryIndex == nil)
         #expect(session.copyableText == nil)
-        #expect(Array(session.gridApps) == [safari])
+        #expect(session.matches == [safari])
     }
 
     @Test func dictionaryArrowsSelectOneEntryToCopy() async {

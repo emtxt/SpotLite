@@ -12,7 +12,6 @@ enum LauncherLayout {
     static let resultsInset: CGFloat = 8
     static let contentInset: CGFloat = 18
     static let selectionInset: CGFloat = 10
-    static let sectionSpacing: CGFloat = 8
     static let gridCellHeight: CGFloat = 104
     static let gridSpacing: CGFloat = 6
     static let gridColumns = 5
@@ -99,16 +98,24 @@ final class LauncherSession {
     private(set) var currencyRate: Result<CurrencyRate, CurrencyRateError>?
     private(set) var dictionaryResult: DictionaryResult?
     private(set) var selectedDictionaryIndex: Int?
-    private(set) var launchError: String?
+    private var launchError: String?
     private let apps: [LaunchableApp]
+    private let recentApps: [LaunchableApp]
+    private(set) var showsAllApps = false
     private var isLaunching = false
     private var selectedIndex: Int?
     private let currencyRates: CurrencyRates
 
-    init(apps: [LaunchableApp], currencyRates: CurrencyRates = CurrencyRates()) {
+    init(apps: [LaunchableApp], recentAppPaths: [String] = [], currencyRates: CurrencyRates = CurrencyRates()) {
         let sortedApps = apps.sorted(by: LaunchableApp.displayOrder)
+        var remainingApps = sortedApps
+        let recent = recentAppPaths.prefix(LauncherLayout.gridColumns).compactMap { path -> LaunchableApp? in
+            guard let index = remainingApps.firstIndex(where: { $0.url.path == path }) else { return nil }
+            return remainingApps.remove(at: index)
+        }
         self.apps = sortedApps
-        matches = sortedApps
+        recentApps = recent
+        matches = recent
         self.currencyRates = currencyRates
     }
 
@@ -138,24 +145,34 @@ final class LauncherSession {
         return entries.map { "\($0.source)\n\($0.text)" }.joined(separator: "\n\n")
     }
 
-    var topMatch: LaunchableApp? {
-        hasQuery ? matches.first : nil
-    }
-
-    var gridApps: ArraySlice<LaunchableApp> {
-        matches.dropFirst(topMatch == nil ? 0 : 1)
+    var browseReturnLabel: String? {
+        guard isBrowsingApps else { return nil }
+        if selectedIndex != nil { return "Open App" }
+        return showsAllApps ? "Show Recent Apps" : "Show All Apps"
     }
 
     var statusMessage: String? {
         guard mode == .apps else { return nil }
         if matches.isEmpty {
-            return hasQuery ? "No matching app" : "No applications found"
+            if hasQuery { return "No matching app" }
+            return showsAllApps ? "No applications found" : "No recent apps"
         }
-        return selectedApp?.url != topMatch?.url ? launchError : nil
+        return launchError
     }
 
     private var hasQuery: Bool {
         !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var isBrowsingApps: Bool {
+        mode == .apps && !hasQuery
+    }
+
+    func toggleAppList() -> Bool {
+        guard isBrowsingApps, selectedIndex == nil else { return false }
+        showsAllApps.toggle()
+        updateMatches()
+        return true
     }
 
     func lookUp(
@@ -194,20 +211,14 @@ final class LauncherSession {
             return true
         }
 
-        let grid = gridApps
-        guard !grid.isEmpty else { return false }
-        let first = grid.startIndex
-        let last = grid.endIndex - 1
+        guard !matches.isEmpty else { return false }
+        let first = matches.startIndex
+        let last = matches.endIndex - 1
         let columns = LauncherLayout.gridColumns
 
         guard let index = selectedIndex else {
             let startsAtEnd = direction == .up || direction == .left
             select(index: startsAtEnd ? last : first)
-            return true
-        }
-
-        if index < first {
-            if direction == .down { select(index: first) }
             return true
         }
 
@@ -219,11 +230,7 @@ final class LauncherSession {
         case .right:
             if column < columns - 1, index < last { select(index: index + 1) }
         case .up:
-            if index - columns >= first {
-                select(index: index - columns)
-            } else if topMatch != nil {
-                select(index: matches.startIndex)
-            }
+            if index - columns >= first { select(index: index - columns) }
         case .down:
             if index - column + columns <= last {
                 select(index: min(index + columns, last))
@@ -264,14 +271,19 @@ final class LauncherSession {
             matches = []
             return
         }
-        matches = hasQuery ? FuzzySearch.matches(for: query, among: apps) : apps
-        if topMatch != nil { selectedIndex = 0 }
+        if hasQuery {
+            matches = FuzzySearch.matches(for: query, among: apps)
+            selectedIndex = matches.indices.first
+        } else {
+            matches = showsAllApps ? apps : recentApps
+        }
     }
 }
 
 struct LauncherView: View {
     @Bindable var session: LauncherSession
     let submit: () -> Void
+    let launchSelectedApp: () -> Void
     let dismiss: () -> Void
     let resize: (CGFloat) -> Void
 
@@ -546,16 +558,17 @@ struct LauncherView: View {
 
     private var results: some View {
         VStack(spacing: 0) {
-            if let app = session.topMatch {
-                resultRow(app)
-                    .padding(.horizontal, LauncherLayout.selectionInset)
-                    .padding(.bottom, session.gridApps.isEmpty ? 0 : LauncherLayout.sectionSpacing)
-            }
-            if !session.gridApps.isEmpty {
+            if !session.matches.isEmpty {
                 appGrid
             }
             if let message = session.statusMessage {
                 status(message)
+            }
+            if let action = session.browseReturnLabel {
+                keyboardHint(action, keys: "↩", spokenKeys: "Return")
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, LauncherLayout.contentInset)
+                    .padding(.top, LauncherLayout.gridSpacing)
             }
         }
     }
@@ -573,34 +586,42 @@ struct LauncherView: View {
             repeating: GridItem(.flexible(), spacing: LauncherLayout.gridSpacing),
             count: LauncherLayout.gridColumns
         )
+        let top = "app-grid-top"
 
         return ScrollViewReader { reader in
             ScrollView {
                 LazyVGrid(columns: columns, spacing: LauncherLayout.gridSpacing) {
-                    ForEach(session.gridApps, id: \.url) { app in
+                    ForEach(session.matches, id: \.url) { app in
                         gridCell(app)
                     }
                 }
                 .padding(.horizontal, LauncherLayout.selectionInset)
+                .id(top)
             }
-            .frame(height: LauncherLayout.gridHeight(items: session.gridApps.count))
+            .frame(height: LauncherLayout.gridHeight(items: session.matches.count))
             .onChange(of: session.selectedApp?.url) { _, url in
-                if let url, url != session.topMatch?.url {
+                if let url {
                     reader.scrollTo(url)
-                } else if let first = session.gridApps.first {
-                    reader.scrollTo(first.url, anchor: .top)
+                } else {
+                    reader.scrollTo(top, anchor: .top)
                 }
             }
             .onChange(of: session.query) {
-                if let first = session.gridApps.first {
-                    reader.scrollTo(first.url, anchor: .top)
-                }
+                reader.scrollTo(top, anchor: .top)
+            }
+            .onChange(of: session.showsAllApps) {
+                reader.scrollTo(top, anchor: .top)
             }
         }
     }
 
     private func gridCell(_ app: LaunchableApp) -> some View {
-        appButton(app) {
+        let isSelected = session.selectedApp?.url == app.url
+
+        return Button {
+            session.select(app)
+            launchSelectedApp()
+        } label: {
             VStack(spacing: 4) {
                 appIcon(app, size: 64)
                 Text(app.name)
@@ -611,56 +632,20 @@ struct LauncherView: View {
             .padding(.horizontal, 5)
             .frame(maxWidth: .infinity)
             .frame(height: LauncherLayout.gridCellHeight)
-        }
-        .help("\(app.name) (\(appLocation(app)))")
-    }
-
-    private func resultRow(_ app: LaunchableApp) -> some View {
-        let isSelected = session.selectedApp?.url == app.url
-        let error = isSelected ? session.launchError : nil
-        let hasDuplicateName = session.matches.contains { $0.name == app.name && $0.url != app.url }
-        let location = hasDuplicateName ? appLocation(app) : nil
-
-        return appButton(app) {
-            HStack(spacing: 10) {
-                appIcon(app, size: 36)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(app.name)
-                        .font(.system(size: 15, weight: .medium))
-                    if let detail = error ?? location {
-                        Text(detail)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .lineLimit(1)
-                Spacer()
+            .background {
                 if isSelected {
-                    Image(systemName: "return")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
+                    let shape = RoundedRectangle(cornerRadius: 12)
+                    shape.fill(Color.accentColor.opacity(0.14))
+                        .overlay { shape.strokeBorder(Color.accentColor.opacity(0.65), lineWidth: 1) }
+                        .allowsHitTesting(false)
                 }
             }
-            .padding(.horizontal, LauncherLayout.contentInset - LauncherLayout.selectionInset)
-            .frame(height: LauncherLayout.rowHeight)
-        }
-    }
-
-    private func appButton<Label: View>(_ app: LaunchableApp, @ViewBuilder label: () -> Label) -> some View {
-        let isSelected = session.selectedApp?.url == app.url
-
-        return Button {
-            session.select(app)
-            submit()
-        } label: {
-            label()
-                .background { selectionBackground(isSelected) }
-                .contentShape(Rectangle())
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .focusable(false)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .help("\(app.name) (\(appLocation(app)))")
     }
 
     @ViewBuilder

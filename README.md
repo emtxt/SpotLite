@@ -1,6 +1,6 @@
 # SpotLite
 
-SpotLite is a keyboard launcher for macOS Golden Gate 27. Press the activation shortcut (**⌘Space** by default) to browse your apps in an alphabetical grid. Type an app name to see the best match above a grid of the remaining results. Use the arrow keys to select an app and **Return** to open it, or click the app directly. **Escape** dismisses the panel. **⌘Q** quits SpotLite while the panel is open.
+SpotLite is a keyboard launcher for macOS Golden Gate 27. Press the activation shortcut (**⌘Space** by default) to see the last five apps opened through SpotLite. With an empty search field and no app selected, press **Return** to switch between recent apps and all installed apps. Type an app name to see ranked matches. Use the arrow keys and **Return** to open an app in any list, or click it directly. **Escape** dismisses the panel. **⌘Q** quits SpotLite while the panel is open.
 
 Search accepts partial names, initials such as `vsc` for Visual Studio Code, and small typos such as `safrai` for Safari. SpotLite looks in the system, shared, and per-user Applications folders, including their subfolders, and includes Finder.
 

@@ -5,7 +5,7 @@ final class ShortcutSettingsWindow: NSPanel {
     fileprivate static let contentWidth: CGFloat = 430
     private let settings: ShortcutSettings
 
-    init(settings: ShortcutSettings) {
+    init(settings: ShortcutSettings, recentApps: RecentApps) {
         self.settings = settings
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: Self.contentWidth, height: 120),
@@ -20,6 +20,7 @@ final class ShortcutSettingsWindow: NSPanel {
         collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         contentView = NSHostingView(rootView: ShortcutSettingsView(
             settings: settings,
+            recentApps: recentApps,
             resize: { [weak self] height in self?.fitContent(height: height) }
         ))
     }
@@ -74,6 +75,7 @@ final class ShortcutSettingsWindow: NSPanel {
 
 private struct ShortcutSettingsView: View {
     let settings: ShortcutSettings
+    let recentApps: RecentApps
     let resize: (CGFloat) -> Void
 
     var body: some View {
@@ -111,6 +113,10 @@ private struct ShortcutSettingsView: View {
                 }
                 .font(.callout)
             }
+
+            Button("Clear Recent Apps", action: recentApps.clear)
+                .buttonStyle(.glass)
+                .disabled(recentApps.paths.isEmpty)
 
             Divider()
             VStack(alignment: .leading, spacing: 3) {

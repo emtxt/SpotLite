@@ -9,7 +9,7 @@
     <key>CFBundleIconFile</key>
     <string>SpotLite.icns</string>
     <key>CFBundleIdentifier</key>
-    <string>com.spotlite.launcher</string>
+    <string>com.defpi.spotlite</string>
     <key>CFBundleName</key>
     <string>SpotLite</string>
     <key>CFBundlePackageType</key>

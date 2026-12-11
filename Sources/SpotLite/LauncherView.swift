@@ -94,19 +94,21 @@ final class LauncherSession {
         }
     }
 
-    private(set) var matches: [LaunchableApp] = []
+    private(set) var matches: [LaunchableApp]
     private(set) var mode: LauncherMode = .apps
     private(set) var currencyRate: Result<CurrencyRate, CurrencyRateError>?
     private(set) var dictionaryResult: DictionaryResult?
     private(set) var selectedDictionaryIndex: Int?
-    private(set) var isLoading = true
     private(set) var launchError: String?
-    private var apps: [LaunchableApp] = []
+    private let apps: [LaunchableApp]
     private var isLaunching = false
     private var selectedIndex: Int?
     private let currencyRates: CurrencyRates
 
-    init(currencyRates: CurrencyRates = CurrencyRates()) {
+    init(apps: [LaunchableApp], currencyRates: CurrencyRates = CurrencyRates()) {
+        let sortedApps = apps.sorted(by: LaunchableApp.displayOrder)
+        self.apps = sortedApps
+        matches = sortedApps
         self.currencyRates = currencyRates
     }
 
@@ -147,7 +149,6 @@ final class LauncherSession {
     var statusMessage: String? {
         guard mode == .apps else { return nil }
         if matches.isEmpty {
-            if isLoading { return "Finding apps…" }
             return hasQuery ? "No matching app" : "No applications found"
         }
         return selectedApp?.url != topMatch?.url ? launchError : nil
@@ -155,12 +156,6 @@ final class LauncherSession {
 
     private var hasQuery: Bool {
         !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    func load(_ apps: [LaunchableApp]) {
-        self.apps = apps.sorted(by: LaunchableApp.displayOrder)
-        isLoading = false
-        updateMatches()
     }
 
     func lookUp(

@@ -7,11 +7,10 @@ import Testing
 @MainActor
 struct LauncherSessionTests {
     @Test func emptySearchShowsAllAppsAlphabeticallyWithoutSelectingOne() {
-        let session = LauncherSession()
         let notes = app("Notes")
         let calculator = app("Calculator")
         let maps = app("Maps")
-        session.load([notes, calculator, maps])
+        let session = LauncherSession(apps: [notes, calculator, maps])
 
         #expect(session.topMatch == nil)
         #expect(Array(session.gridApps) == [calculator, maps, notes])
@@ -21,11 +20,10 @@ struct LauncherSessionTests {
     }
 
     @Test func searchSeparatesTheTopMatchFromAllOtherRankedMatches() {
-        let session = LauncherSession()
         let studio = app("Studio")
         let studioTools = app("Studio Tools")
         let visualStudio = app("Visual Studio")
-        session.load([visualStudio, app("Safari"), studioTools, studio])
+        let session = LauncherSession(apps: [visualStudio, app("Safari"), studioTools, studio])
         session.query = "stud"
 
         #expect(session.topMatch == studio)
@@ -42,10 +40,9 @@ struct LauncherSessionTests {
     }
 
     @Test func gridArrowsFollowRowsAndColumns() {
-        let session = LauncherSession()
         let columns = LauncherLayout.gridColumns
         let apps = (1...(columns + 2)).map { app("App \($0)") }
-        session.load(apps)
+        let session = LauncherSession(apps: apps)
 
         #expect(session.moveSelection(.right))
         #expect(session.selectedApp == apps[0])
@@ -64,10 +61,9 @@ struct LauncherSessionTests {
     }
 
     @Test func clearingTheQueryRestoresTheGridAndClearsSelection() {
-        let session = LauncherSession()
         let safari = app("Safari")
         let appleMusic = app("Apple Music")
-        session.load([safari, appleMusic])
+        let session = LauncherSession(apps: [safari, appleMusic])
         session.query = "safari"
 
         #expect(session.topMatch == safari)
@@ -81,14 +77,12 @@ struct LauncherSessionTests {
     }
 
     @Test func calculationTakesOverTheResultsAndCanReturnToAppSearch() {
-        let session = LauncherSession()
         let calculator = app("Calculator")
-        session.load([calculator])
+        let session = LauncherSession(apps: [calculator])
         session.query = "calc"
         #expect(session.topMatch == calculator)
 
         session.query = "=sqrt(81)"
-        session.load([calculator])
         #expect(session.mode == .calculator(.result("9")))
         #expect(session.copyableText == "9")
         #expect(session.topMatch == nil)
@@ -103,30 +97,30 @@ struct LauncherSessionTests {
     }
 
     @Test func launcherFittingHeightFollowsResultsInsteadOfHostFrame() {
-        let session = LauncherSession()
-        func fittingHeight(hostHeight: CGFloat) -> CGFloat {
+        let session = LauncherSession(apps: [app("Notes")])
+        func fittingHeight(for session: LauncherSession, hostHeight: CGFloat) -> CGFloat {
             let host = NSHostingView(rootView: LauncherView(session: session, submit: {}, dismiss: {}, resize: { _ in }))
             host.frame = CGRect(x: 0, y: 0, width: LauncherLayout.width, height: hostHeight)
             return host.fittingSize.height
         }
 
-        let statusHeight = fittingHeight(hostHeight: 100)
+        let emptySession = LauncherSession(apps: [])
+        let statusHeight = fittingHeight(for: emptySession, hostHeight: 100)
+        #expect(emptySession.statusMessage == "No applications found")
         #expect(statusHeight > 0)
-        #expect(statusHeight == fittingHeight(hostHeight: 500))
 
-        session.load([app("Notes")])
-        let gridHeight = fittingHeight(hostHeight: statusHeight)
-        #expect(gridHeight > statusHeight)
+        let gridHeight = fittingHeight(for: session, hostHeight: LauncherLayout.searchHeight)
+        #expect(gridHeight == statusHeight - LauncherLayout.rowHeight + LauncherLayout.gridHeight(items: 1))
+        #expect(gridHeight == fittingHeight(for: session, hostHeight: 500))
 
         session.query = "=1+2"
-        let calculatorHeight = fittingHeight(hostHeight: gridHeight)
+        let calculatorHeight = fittingHeight(for: session, hostHeight: gridHeight)
         #expect(calculatorHeight > statusHeight)
         #expect(calculatorHeight < gridHeight)
     }
 
     @Test func conversionMakesTheNumberAndUnitCopyable() {
-        let session = LauncherSession()
-        session.load([app("Calculator")])
+        let session = LauncherSession(apps: [app("Calculator")])
         session.query = "~2 kg to g"
 
         #expect(session.mode == .conversion(.result("2000 g")))
@@ -151,7 +145,7 @@ struct LauncherSessionTests {
                 """.utf8)
             return (data, response)
         }
-        let session = LauncherSession(currencyRates: rates)
+        let session = LauncherSession(apps: [], currencyRates: rates)
         session.query = "~100 usd to eur"
         let request = try #require(session.mode.currencyRequest)
         #expect(session.copyableText == nil)
@@ -167,10 +161,9 @@ struct LauncherSessionTests {
     }
 
     @Test func dictionaryModeShowsAnEntryAndRestoresAppSearchWhenCleared() async {
-        let session = LauncherSession()
         let safari = app("Safari")
         let entry = DictionaryEntry(source: "English", text: "A feeling of having experienced something before.")
-        session.load([safari])
+        let session = LauncherSession(apps: [safari])
         session.query = "  > déjà vu  "
 
         #expect(session.mode == .dictionary("déjà vu"))
@@ -194,7 +187,7 @@ struct LauncherSessionTests {
     }
 
     @Test func dictionaryArrowsSelectOneEntryToCopy() async {
-        let session = LauncherSession()
+        let session = LauncherSession(apps: [])
         let entries = [
             DictionaryEntry(
                 source: "English", text: "A fruit.",
@@ -233,7 +226,7 @@ struct LauncherSessionTests {
     }
 
     @Test func lateDictionaryResultCannotReplaceANewerQuery() async {
-        let session = LauncherSession()
+        let session = LauncherSession(apps: [])
         session.query = ">cat"
         await session.lookUp("cat") { _ in
             await MainActor.run { session.query = "=1+2" }
@@ -245,7 +238,7 @@ struct LauncherSessionTests {
     }
 
     @Test func unsuccessfulDictionaryLookupKeepsDictionaryModeActive() async {
-        let session = LauncherSession()
+        let session = LauncherSession(apps: [])
         session.query = ">"
         #expect(session.mode == .dictionary(""))
         #expect(session.dictionaryResult == nil)

@@ -21,7 +21,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
     }
 
     func toggle() {
-        if panel.isVisible {
+        if panel.isVisible || catalogTask != nil {
             dismiss()
         } else {
             show()
@@ -29,14 +29,28 @@ final class LauncherController: NSObject, NSWindowDelegate {
     }
 
     func show() {
-        guard !panel.isVisible else { return }
-        let session = LauncherSession(currencyRates: currencyRates)
+        guard !panel.isVisible, catalogTask == nil else { return }
+        let ownBundleID = Bundle.main.bundleIdentifier
+        catalogTask = Task { [weak self] in
+            let apps = await AppCatalog.installedApplications(excluding: ownBundleID)
+            guard !Task.isCancelled, let self else { return }
+            catalogTask = nil
+            present(apps: apps)
+        }
+    }
+
+    private func present(apps: [LaunchableApp]) {
+        // Give SwiftUI the catalog before measuring or showing the panel's first frame.
+        let session = LauncherSession(apps: apps, currencyRates: currencyRates)
         self.session = session
         let host = NSHostingView(rootView: LauncherView(
             session: session,
             submit: { [weak self] in self?.submit() },
             dismiss: { [weak self] in self?.dismiss() },
-            resize: { [weak self] in self?.resize(to: $0) }
+            resize: { [weak self, weak session] height in
+                guard let self, let session, self.session === session else { return }
+                resize(to: height)
+            }
         ))
         panel.contentView = host
 
@@ -53,14 +67,8 @@ final class LauncherController: NSObject, NSWindowDelegate {
         } else {
             panel.setContentSize(size)
         }
+        host.layoutSubtreeIfNeeded()
         panel.makeKeyAndOrderFront(nil)
-
-        let ownBundleID = Bundle.main.bundleIdentifier
-        catalogTask = Task { [weak session] in
-            let apps = await AppCatalog.installedApplications(excluding: ownBundleID)
-            guard !Task.isCancelled else { return }
-            session?.load(apps)
-        }
     }
 
     func windowDidResignKey(_ notification: Notification) {
@@ -68,7 +76,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
     }
 
     func dismiss() {
-        guard session != nil else { return }
+        guard session != nil || catalogTask != nil else { return }
         catalogTask?.cancel()
         catalogTask = nil
         session = nil

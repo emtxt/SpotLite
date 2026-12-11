@@ -4,6 +4,14 @@ import AppKit
 enum SpotLite {
     @MainActor
     static func main() {
+        if CommandLine.arguments.dropFirst().contains("--reset-settings") {
+            // Reset from inside the app so UserDefaults uses the active sandbox container.
+            if let domain = Bundle.main.bundleIdentifier {
+                UserDefaults.standard.removePersistentDomain(forName: domain)
+            }
+            return
+        }
+
         let application = NSApplication.shared
         let delegate = AppDelegate()
         application.setActivationPolicy(.accessory)
@@ -19,7 +27,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private let recentApps = RecentApps()
     private lazy var settings = ShortcutSettings(register: shortcut.bind)
     private lazy var settingsWindow = ShortcutSettingsWindow(settings: settings, recentApps: recentApps)
-    private lazy var launcher = LauncherController(recentApps: recentApps) { [weak self] in self?.showSettings() }
+    private lazy var launcher = LauncherController(recentApps: recentApps) { [weak self] in
+        self?.showSettings()
+    }
     private var welcomeWindow: WelcomeWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {

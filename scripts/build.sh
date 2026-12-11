@@ -20,4 +20,8 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m 755 "$bin_dir/SpotLite" "$app/Contents/MacOS/SpotLite"
 install -m 644 Resources/Info.plist "$app/Contents/Info.plist"
 install -m 644 Resources/SpotLite.icns "$app/Contents/Resources/SpotLite.icns"
-codesign --force --sign - "$app"
+if [ "${SPOTLITE_APP_SANDBOX:-1}" = 1 ]; then
+    codesign --force --sign - --entitlements Resources/Sandbox.entitlements "$app"
+else
+    codesign --force --sign - "$app"
+fi

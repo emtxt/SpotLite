@@ -1,10 +1,20 @@
+import Darwin
 import Foundation
 
 public enum AppCatalog {
+    // Foundation resolves the current user's home to the container when sandboxed.
+    private static let userApplicationsDirectory: URL? = {
+        guard let account = getpwuid(getuid()), let home = account.pointee.pw_dir else { return nil }
+        return URL(filePath: String(cString: home), directoryHint: .isDirectory)
+            .appending(path: "Applications", directoryHint: .isDirectory)
+    }()
+
     @concurrent
     public static func installedApplications(excluding bundleID: String?) async -> [LaunchableApp] {
         let manager = FileManager.default
-        let directories = manager.urls(for: .applicationDirectory, in: [.userDomainMask, .localDomainMask, .systemDomainMask])
+        let userDirectories = userApplicationsDirectory.map { [$0] }
+            ?? manager.urls(for: .applicationDirectory, in: .userDomainMask)
+        let directories = userDirectories + manager.urls(for: .applicationDirectory, in: [.localDomainMask, .systemDomainMask])
             + [URL(filePath: "/System/Library/CoreServices/Applications", directoryHint: .isDirectory)]
         let finder = URL(filePath: "/System/Library/CoreServices/Finder.app", directoryHint: .isDirectory)
         return applications(in: directories + [finder], excluding: bundleID)

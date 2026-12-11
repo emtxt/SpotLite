@@ -31,10 +31,7 @@ if killall -q SpotLite; then
 fi
 
 if [ "$reset_settings" = true ]; then
-    bundle_id=$(plutil -extract CFBundleIdentifier raw "$destination/Contents/Info.plist")
-    if defaults read "$bundle_id" >/dev/null 2>&1; then
-        defaults delete "$bundle_id"
-    fi
+    open -n -W -a "$destination" --args --reset-settings
     printf 'Cleared saved SpotLite settings\n'
 fi
 

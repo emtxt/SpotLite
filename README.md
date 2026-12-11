@@ -53,6 +53,8 @@ open .build/bundles/debug/SpotLite.app
 
 The build script compiles the debug configuration once, runs the unit tests, and packages the resulting executable in an ad hoc signed macOS app bundle. SpotLite registers your chosen activation shortcut for as long as the app is running.
 
+SpotLite builds with App Sandbox enabled by default. It discovers apps in `/Applications`, the system Applications folders, and `~/Applications`. A read-only sandbox entitlement covers `~/Applications` so discovery works automatically. Currency conversion uses outgoing network access. For an unsandboxed diagnostic build, run `SPOTLITE_APP_SANDBOX=0 ./scripts/build.sh`.
+
 ## Install in Applications
 
 ```sh
@@ -61,7 +63,7 @@ The build script compiles the debug configuration once, runs the unit tests, and
 
 The deploy script builds the release configuration without running tests, then replaces `~/Applications/SpotLite.app` with that build. If SpotLite was running, the script stops it after installation and opens the new copy once the old process has exited.
 
-To clear SpotLite’s saved settings during deployment, run `./scripts/deploy.sh --reset-settings`. This clears the activation shortcut, recent apps, and welcome-screen state, so the welcome screen appears the next time SpotLite opens.
+To clear SpotLite’s saved settings during deployment, run `./scripts/deploy.sh --reset-settings`. This clears the activation shortcut, recent apps, and welcome-screen state. The welcome screen appears the next time SpotLite opens.
 
 ## Unit tests
 

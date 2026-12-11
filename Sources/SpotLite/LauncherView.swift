@@ -48,6 +48,7 @@ enum DictionaryResult: Equatable {
 
 enum LauncherMode: Equatable {
     case apps
+    case help
     case calculator(MathCalculation)
     case conversion(Conversion)
     case dictionary(String)
@@ -63,7 +64,9 @@ enum LauncherMode: Equatable {
     }
 
     init(query: String) {
-        if let term = SystemDictionary.term(from: query) {
+        if query.first(where: { !$0.isWhitespace }) == "?" {
+            self = .help
+        } else if let term = SystemDictionary.term(from: query) {
             self = .dictionary(term)
         } else if let calculation = MathCalculation.evaluate(query: query) {
             self = .calculator(calculation)
@@ -361,6 +364,7 @@ struct LauncherView: View {
     private var searchAppearance: (icon: String, prompt: String) {
         switch session.mode {
         case .apps: ("magnifyingglass", "Launch an app")
+        case .help: ("questionmark.circle", "SpotLite Help")
         case .calculator: ("function", "Calculate")
         case .conversion: ("arrow.left.arrow.right", "Convert units and currencies")
         case .dictionary: ("book", "Look up a word or phrase")
@@ -376,6 +380,10 @@ struct LauncherView: View {
             calculationResult(calculation)
         case let .conversion(conversion):
             conversionResult(conversion)
+        case .help:
+            LauncherHelp()
+                .padding(.horizontal, LauncherLayout.contentInset)
+                .padding(.vertical, 4)
         case .apps:
             results
         }

@@ -202,6 +202,28 @@ struct LauncherSessionTests {
         #expect(session.beginLaunch() == calculator)
     }
 
+    @Test func helpPrefixShowsTheGuideAndRestoresBrowsingWhenCleared() {
+        let notes = app("Notes")
+        let session = LauncherSession(apps: [notes])
+        #expect(session.toggleAppList())
+        session.query = "notes"
+        #expect(session.selectedApp == notes)
+
+        session.query = "?"
+        #expect(session.mode == .help)
+        #expect(session.matches.isEmpty)
+        #expect(session.selectedApp == nil)
+        #expect(session.copyableText == nil)
+        #expect(!session.toggleAppList())
+
+        session.query = "  ?guide"
+        #expect(session.mode == .help)
+        session.query = ""
+        #expect(session.mode == .apps)
+        #expect(session.matches == [notes])
+        #expect(session.selectedApp == nil)
+    }
+
     @Test func launcherFittingHeightFollowsResultsInsteadOfHostFrame() {
         let notes = app("Notes")
         let session = LauncherSession(apps: [notes], recentAppPaths: [notes.url.path])
@@ -234,6 +256,9 @@ struct LauncherSessionTests {
         #expect(session.mode == .calculator(.awaitingExpression))
         #expect(session.copyableText == nil)
         #expect(fittingHeight(for: session, hostHeight: calculatorHeight) > calculatorHeight)
+
+        session.query = "?"
+        #expect(fittingHeight(for: session, hostHeight: gridHeight) > gridHeight)
     }
 
     @Test func conversionMakesTheNumberAndUnitCopyable() {

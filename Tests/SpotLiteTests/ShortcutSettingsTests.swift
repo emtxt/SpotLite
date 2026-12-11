@@ -5,25 +5,53 @@ import Testing
 
 @MainActor
 struct ShortcutSettingsTests {
+    private let existing = ActivationShortcut(keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey), keyName: "Space")
     private let alternative = ActivationShortcut(
         keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey | optionKey), keyName: "Space"
     )
 
+    @Test func newPreferencesDoNotRegisterUntilTheUserChoosesAShortcut() {
+        withDefaults { defaults in
+            var registrations: [ActivationShortcut] = []
+            let settings = ShortcutSettings(defaults: defaults) { candidate in
+                registrations.append(candidate)
+                return noErr
+            }
+            #expect(settings.shortcut == nil)
+            #expect(!settings.activateSavedShortcut())
+            #expect(!settings.isActive)
+            #expect(settings.error == nil)
+            #expect(registrations.isEmpty)
+            #expect(defaults.data(forKey: "activationShortcut") == nil)
+
+            settings.apply(existing)
+            #expect(settings.isActive)
+            #expect(registrations == [existing])
+            let reopened = ShortcutSettings(defaults: defaults) { candidate in
+                #expect(candidate == existing)
+                return noErr
+            }
+            #expect(reopened.activateSavedShortcut())
+            #expect(reopened.shortcut == existing)
+        }
+    }
+
     @Test func unavailableReplacementKeepsTheActiveAndSavedShortcut() {
         withDefaults { defaults in
             let settings = ShortcutSettings(defaults: defaults) { shortcut in
-                shortcut == .initial ? noErr : OSStatus(eventHotKeyExistsErr)
+                shortcut == existing ? noErr : OSStatus(eventHotKeyExistsErr)
             }
-            #expect(settings.activateSavedShortcut())
+            settings.apply(existing)
+            #expect(settings.isActive)
             settings.startRecording()
             settings.apply(alternative)
 
-            #expect(settings.shortcut == .initial)
+            #expect(settings.shortcut == existing)
             #expect(settings.isActive)
             #expect(!settings.isRecording)
             #expect(settings.error?.contains("still active") == true)
             let reopened = ShortcutSettings(defaults: defaults, register: { _ in noErr })
-            #expect(reopened.shortcut == .initial)
+            #expect(reopened.shortcut == existing)
         }
     }
 
@@ -39,16 +67,17 @@ struct ShortcutSettingsTests {
             #expect(reopened.error?.contains(alternative.title) == true)
             #expect(reopened.shortcut == alternative)
 
-            reopened.apply(.initial)
+            reopened.apply(existing)
             #expect(reopened.isActive)
             #expect(reopened.error == nil)
             let recovered = ShortcutSettings(defaults: defaults, register: { _ in noErr })
-            #expect(recovered.shortcut == .initial)
+            #expect(recovered.shortcut == existing)
         }
     }
 
     @Test func blockedShortcutCanBeRetriedAfterItIsFreed() {
         withDefaults { defaults in
+            ShortcutSettings(defaults: defaults, register: { _ in noErr }).apply(existing)
             var responses = [OSStatus(eventHotKeyExistsErr), noErr]
             let settings = ShortcutSettings(defaults: defaults) { _ in
                 responses.removeFirst()
@@ -76,7 +105,7 @@ struct ShortcutSettingsTests {
             settings.startRecording()
             settings.apply(ActivationShortcut(keyCode: UInt32(keyCode), modifiers: UInt32(cmdKey), keyName: keyName))
             #expect(settings.isRecording)
-            #expect(settings.shortcut == .initial)
+            #expect(settings.shortcut == nil)
             #expect(settings.error?.contains("reserved") == true)
         }
     }

@@ -14,35 +14,54 @@ enum SpotLite {
 
 @MainActor
 private final class AppDelegate: NSObject, NSApplicationDelegate {
+    private static let welcomeShownKey = "hasShownWelcome"
     private let shortcut = GlobalShortcut()
     private let recentApps = RecentApps()
     private lazy var settings = ShortcutSettings(register: shortcut.bind)
     private lazy var settingsWindow = ShortcutSettingsWindow(settings: settings, recentApps: recentApps)
     private lazy var launcher = LauncherController(recentApps: recentApps) { [weak self] in self?.showSettings() }
+    private var welcomeWindow: WelcomeWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         shortcut.action = { [weak self] in
             guard let self else { return }
             if settings.isRecording {
                 settings.cancelRecording()
+            } else if let welcomeWindow {
+                welcomeWindow.present()
             } else {
                 launcher.toggle()
             }
         }
-        if settings.activateSavedShortcut() {
-            launcher.show()
+        settings.activateSavedShortcut()
+        let defaults = UserDefaults.standard
+        if defaults.bool(forKey: Self.welcomeShownKey) {
+            presentStartupWindow()
         } else {
-            showSettings()
+            let welcome = WelcomeWindow(settings: settings) { [weak self] in
+                guard let self else { return }
+                welcomeWindow = nil
+                launcher.show()
+            }
+            welcomeWindow = welcome
+            welcome.present()
+            defaults.set(true, forKey: Self.welcomeShownKey)
         }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if settings.isActive {
+        presentStartupWindow()
+        return false
+    }
+
+    private func presentStartupWindow() {
+        if let welcomeWindow {
+            welcomeWindow.present()
+        } else if settings.isActive {
             launcher.show()
         } else {
             showSettings()
         }
-        return false
     }
 
     private func showSettings() {

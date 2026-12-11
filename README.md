@@ -1,10 +1,12 @@
 # SpotLite
 
-SpotLite is a keyboard launcher for macOS Golden Gate 27. Press the activation shortcut (**⌘Space** by default) to see the last five apps opened through SpotLite. With an empty search field and no app selected, press **Return** to switch between recent apps and all installed apps. Type an app name to see ranked matches. Use the arrow keys and **Return** to open an app in any list, or click it directly. **Escape** dismisses the panel. **⌘Q** quits SpotLite while the panel is open.
+SpotLite is a keyboard launcher for macOS Golden Gate 27. Press your chosen activation shortcut to see the last five apps opened through SpotLite. With an empty search field and no app selected, press **Return** to switch between recent apps and all installed apps. Type an app name to see ranked matches. Use the arrow keys and **Return** to open an app in any list, or click it directly. **Escape** dismisses the panel. **⌘Q** quits SpotLite while the panel is open.
 
 Search accepts partial names, initials such as `vsc` for Visual Studio Code, and small typos such as `safrai` for Safari. SpotLite looks in the system, shared, and per-user Applications folders, including their subfolders, and includes Finder.
 
 While Recents is visible, **⌘1** through **⌘5** open the corresponding app from left to right.
+
+On first launch, the welcome screen includes a guide and lets you choose an activation shortcut before opening the launcher. Type `?` in the launcher to see the guide again.
 
 ## Calculator
 
@@ -49,7 +51,7 @@ Use Xcode 27.2 for the macOS 27.2 SDK. The app builds with Xcode’s bundled com
 open .build/bundles/debug/SpotLite.app
 ```
 
-The build script compiles the debug configuration once, runs the unit tests, and packages the resulting executable in an ad hoc signed macOS app bundle. Opening the bundle shows the launcher and registers its global shortcut for as long as SpotLite is running.
+The build script compiles the debug configuration once, runs the unit tests, and packages the resulting executable in an ad hoc signed macOS app bundle. SpotLite registers your chosen activation shortcut for as long as the app is running.
 
 ## Install in Applications
 
@@ -58,6 +60,8 @@ The build script compiles the debug configuration once, runs the unit tests, and
 ```
 
 The deploy script builds the release configuration without running tests, then replaces `~/Applications/SpotLite.app` with that build. If SpotLite was running, the script stops it after installation and opens the new copy once the old process has exited.
+
+To clear SpotLite’s saved settings during deployment, run `./scripts/deploy.sh --reset-settings`. This clears the activation shortcut, recent apps, and welcome-screen state, so the welcome screen appears the next time SpotLite opens.
 
 ## Unit tests
 

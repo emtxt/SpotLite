@@ -16,7 +16,6 @@ enum RecentAppShortcut {
 
 struct ActivationShortcut: Codable, Equatable {
     static let modifierMask = UInt32(controlKey | optionKey | shiftKey | cmdKey)
-    static let initial = Self(keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey), keyName: "Space")
 
     let keyCode: UInt32
     let modifiers: UInt32
@@ -94,7 +93,7 @@ final class ShortcutSettings {
     private let defaults: UserDefaults
     private let register: @MainActor (ActivationShortcut) -> OSStatus
 
-    private(set) var shortcut: ActivationShortcut
+    private(set) var shortcut: ActivationShortcut?
     private(set) var isActive = false
     private(set) var isRecording = false
     private(set) var error: String?
@@ -103,11 +102,12 @@ final class ShortcutSettings {
         self.defaults = defaults
         self.register = register
         shortcut = defaults.data(forKey: Self.preferenceKey)
-            .flatMap { try? JSONDecoder().decode(ActivationShortcut.self, from: $0) } ?? .initial
+            .flatMap { try? JSONDecoder().decode(ActivationShortcut.self, from: $0) }
     }
 
     @discardableResult
     func activateSavedShortcut() -> Bool {
+        guard let shortcut else { return false }
         apply(shortcut)
         return isActive
     }

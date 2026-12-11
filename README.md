@@ -53,7 +53,7 @@ The build script compiles the debug configuration once, runs the unit tests, and
 ./scripts/deploy.sh
 ```
 
-The deploy script compiles and tests the release configuration once, then replaces `~/Applications/SpotLite.app` with that build. If SpotLite was running, the script stops it after installation and opens the new copy once the old process has exited.
+The deploy script builds the release configuration without running tests, then replaces `~/Applications/SpotLite.app` with that build. If SpotLite was running, the script stops it after installation and opens the new copy once the old process has exited.
 
 ## Unit tests
 

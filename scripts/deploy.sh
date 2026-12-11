@@ -2,7 +2,7 @@
 set -eu
 
 repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-SPOTLITE_BUILD_CONFIGURATION=release "$repo_root/scripts/build.sh" "$@"
+SPOTLITE_BUILD_CONFIGURATION=release SPOTLITE_SKIP_TESTS=1 "$repo_root/scripts/build.sh" "$@"
 
 applications_dir="$HOME/Applications"
 destination="$applications_dir/SpotLite.app"

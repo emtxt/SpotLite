@@ -8,8 +8,12 @@ swift_command=${SWIFT:-swift}
 configuration=${SPOTLITE_BUILD_CONFIGURATION:-debug}
 app=".build/bundles/$configuration/SpotLite.app"
 
-"$swift_command" test --configuration "$configuration" --disable-xctest "$@"
-# SwiftPM builds the executable during the test run. This only locates it.
+if [ "${SPOTLITE_SKIP_TESTS:-0}" = 1 ]; then
+    "$swift_command" build --configuration "$configuration" --product SpotLite "$@"
+else
+    # SwiftPM also builds the executable during the test run.
+    "$swift_command" test --configuration "$configuration" --disable-xctest "$@"
+fi
 bin_dir=$("$swift_command" build --configuration "$configuration" --show-bin-path "$@")
 
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"

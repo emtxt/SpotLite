@@ -6,7 +6,9 @@ Search accepts partial names, initials such as `vsc` for Visual Studio Code, and
 
 ## Calculator
 
-Start a query with `=` to see the result as you type. Try `=2 + 3 * 4`, `=sqrt(81)`, or `=pow(2, 8)`. Press **Return** to copy the result to the clipboard and close the launcher.
+Start a query with `=` to see the result as you type. Try `=2 + 3 * 4`, `=sqrt(81)`, or `=2^8`. Press **Return** to copy the result to the clipboard and close the launcher.
+
+Type `=` by itself to see all available functions. Use `ln(x)` for the natural logarithm or `log(x, base)` for a logarithm with a specified base. For example, `=log(100, 10)` returns `2`.
 
 ## Unit conversion
 
@@ -38,7 +40,7 @@ To use **⌘Space** with SpotLite, you may need to free it up first. In **System
 
 ## Build and run
 
-Use Xcode 27.2 for the macOS 27.2 SDK. The app builds with Xcode’s bundled compiler and was verified with Swift 6.4.3. Swift Package Manager downloads [Expression](https://github.com/nicklockwood/Expression) for calculator mode.
+Use Xcode 27.2 for the macOS 27.2 SDK. The app builds with Xcode’s bundled compiler and was verified with Swift 6.4.3.
 
 ```sh
 ./scripts/build.sh

@@ -437,7 +437,7 @@ struct LauncherView: View {
     private func calculationResult(_ calculation: MathCalculation) -> some View {
         switch calculation {
         case .awaitingExpression:
-            status("Enter a math expression")
+            calculatorFunctions
         case let .result(value):
             copyableResult(value)
         case .invalidExpression:
@@ -447,6 +447,23 @@ struct LauncherView: View {
         case .expressionTooLong:
             status("Expression is too long")
         }
+    }
+
+    private var calculatorFunctions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Functions")
+                .font(.callout.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3), spacing: 6) {
+                ForEach(MathCalculation.functionSignatures, id: \.self) { signature in
+                    Text(signature)
+                        .font(.system(.callout, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.horizontal, LauncherLayout.contentInset)
     }
 
     @ViewBuilder

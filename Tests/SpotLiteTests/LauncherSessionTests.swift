@@ -117,6 +117,11 @@ struct LauncherSessionTests {
         let calculatorHeight = fittingHeight(for: session, hostHeight: gridHeight)
         #expect(calculatorHeight > statusHeight)
         #expect(calculatorHeight < gridHeight)
+
+        session.query = "="
+        #expect(session.mode == .calculator(.awaitingExpression))
+        #expect(session.copyableText == nil)
+        #expect(fittingHeight(for: session, hostHeight: calculatorHeight) > calculatorHeight)
     }
 
     @Test func conversionMakesTheNumberAndUnitCopyable() {

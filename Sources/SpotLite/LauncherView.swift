@@ -381,9 +381,13 @@ struct LauncherView: View {
         case let .conversion(conversion):
             conversionResult(conversion)
         case .help:
-            LauncherHelp()
-                .padding(.horizontal, LauncherLayout.contentInset)
-                .padding(.vertical, 4)
+            VStack(alignment: .leading, spacing: 12) {
+                LauncherHelp()
+                Link("github.com/emtxt/SpotLite", destination: URL(string: "https://github.com/emtxt/SpotLite")!)
+                    .font(.callout)
+            }
+            .padding(.horizontal, LauncherLayout.contentInset)
+            .padding(.vertical, 4)
         case .apps:
             results
         }

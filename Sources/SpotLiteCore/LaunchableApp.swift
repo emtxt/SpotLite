@@ -3,11 +3,26 @@ import Foundation
 public struct LaunchableApp: Equatable, Sendable {
     public let name: String
     public let url: URL
+    package enum Category: CaseIterable, Sendable {
+        case applications
+        case utilities
+    }
+
+    package let category: Category?
     let searchNames: [SearchName]
 
-    public init(name: String, url: URL, alternateName: String? = nil) {
+    public init(name: String, url: URL, alternateName: String? = nil, backgroundOnly: Bool = false) {
         self.name = name
         self.url = url
+        // Finder sits directly in CoreServices, outside its auxiliary Applications folder.
+        if backgroundOnly || url.path.hasPrefix("/System/Library/CoreServices/Applications/") {
+            category = nil
+        } else if url.path.hasPrefix("/System/Applications/Utilities/") {
+            category = .utilities
+        } else {
+            category = .applications
+        }
+
         let displayName = SearchName(name)
         if let alternateName {
             let alternate = SearchName(alternateName)

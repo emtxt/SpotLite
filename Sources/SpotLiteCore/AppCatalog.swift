@@ -38,7 +38,8 @@ public enum AppCatalog {
             let localizedName = try? canonicalURL.resourceValues(forKeys: [.localizedNameKey]).localizedName
             let name = [displayName, localizedName, fileName].compactMap { $0 }.first { !$0.isEmpty } ?? fileName
             let label = name.lowercased().hasSuffix(".app") ? String(name.dropLast(4)) : name
-            apps.append(LaunchableApp(name: label, url: canonicalURL, alternateName: fileName))
+            let backgroundOnly = bundle.object(forInfoDictionaryKey: "LSBackgroundOnly") as? Bool == true
+            apps.append(LaunchableApp(name: label, url: canonicalURL, alternateName: fileName, backgroundOnly: backgroundOnly))
         }
 
         for location in locations {

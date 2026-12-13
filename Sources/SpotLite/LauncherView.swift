@@ -14,17 +14,12 @@ enum LauncherLayout {
     static let selectionInset: CGFloat = 10
     static let gridCellHeight: CGFloat = 104
     static let gridSpacing: CGFloat = 6
+    static let gridHeadingHeight: CGFloat = 30
     static let gridColumns = 5
     static let maxGridRows = 3
     static let dictionaryEntryHeight: CGFloat = 176
     static let dictionaryEntriesHeight: CGFloat = 300
     static let dictionaryFooterHeight: CGFloat = 36
-
-    static func gridHeight(items: Int) -> CGFloat {
-        let rows = min((items + gridColumns - 1) / gridColumns, maxGridRows)
-        guard rows > 0 else { return 0 }
-        return CGFloat(rows) * gridCellHeight + CGFloat(rows - 1) * gridSpacing
-    }
 }
 
 enum LauncherDirection: Equatable {
@@ -102,7 +97,47 @@ final class LauncherSession {
     private(set) var dictionaryResult: DictionaryResult?
     private(set) var selectedDictionaryIndex: Int?
     private var launchError: String?
+
+    struct AppSection {
+        let heading: String?
+        let apps: [LaunchableApp]
+
+        var height: CGFloat {
+            let rows = (apps.count + LauncherLayout.gridColumns - 1) / LauncherLayout.gridColumns
+            guard rows > 0 else { return 0 }
+            return CGFloat(rows) * LauncherLayout.gridCellHeight + CGFloat(rows - 1) * LauncherLayout.gridSpacing
+        }
+    }
+
     private let apps: [LaunchableApp]
+    private let allSections: [AppSection]
+
+    var gridSections: [AppSection] {
+        if isBrowsingApps && showsAllApps { return allSections }
+        return [AppSection(heading: nil, apps: matches)]
+    }
+
+    private var gridRows: [Range<Int>] {
+        var offset = 0
+        let columns = LauncherLayout.gridColumns
+        return gridSections.flatMap { section in
+            let end = offset + section.apps.count
+            defer { offset = end }
+            return stride(from: offset, to: end, by: columns).map { $0..<min($0 + columns, end) }
+        }
+    }
+
+    var gridHeight: CGFloat {
+        let spacing = LauncherLayout.gridSpacing
+        let rows = CGFloat(LauncherLayout.maxGridRows)
+        let maximum = rows * LauncherLayout.gridCellHeight + (rows - 1) * spacing
+        let sections = gridSections
+        let height = sections.reduce(CGFloat.zero) { height, section in
+            height + section.height + (section.heading == nil ? 0 : LauncherLayout.gridHeadingHeight + spacing)
+        }
+        return min(height + CGFloat(max(0, sections.count - 1)) * spacing, maximum)
+    }
+
     private let recentApps: [LaunchableApp]
     private(set) var showsAllApps = false
     private var isLaunching = false
@@ -111,12 +146,16 @@ final class LauncherSession {
 
     init(apps: [LaunchableApp], recentAppPaths: [String] = [], currencyRates: CurrencyRates = CurrencyRates()) {
         let sortedApps = apps.sorted(by: LaunchableApp.displayOrder)
-        var remainingApps = sortedApps
+        var remainingApps = sortedApps.filter { $0.category != nil }
         let recent = recentAppPaths.prefix(LauncherLayout.gridColumns).compactMap { path -> LaunchableApp? in
             guard let index = remainingApps.firstIndex(where: { $0.url.path == path }) else { return nil }
             return remainingApps.remove(at: index)
         }
         self.apps = sortedApps
+        allSections = LaunchableApp.Category.allCases.compactMap { category in
+            let members = sortedApps.filter { $0.category == category }
+            return members.isEmpty ? nil : AppSection(heading: category == .utilities ? "Other" : nil, apps: members)
+        }
         recentApps = recent
         matches = recent
         self.currencyRates = currencyRates
@@ -221,26 +260,24 @@ final class LauncherSession {
         guard !matches.isEmpty else { return false }
         let first = matches.startIndex
         let last = matches.endIndex - 1
-        let columns = LauncherLayout.gridColumns
-
         guard let index = selectedIndex else {
             let startsAtEnd = direction == .up || direction == .left
             select(index: startsAtEnd ? last : first)
             return true
         }
 
-        let column = (index - first) % columns
-
+        let rows = gridRows
+        guard let row = rows.firstIndex(where: { $0.contains(index) }) else { return false }
+        let column = index - rows[row].lowerBound
         switch direction {
         case .left:
             if column > 0 { select(index: index - 1) }
         case .right:
-            if column < columns - 1, index < last { select(index: index + 1) }
-        case .up:
-            if index - columns >= first { select(index: index - columns) }
-        case .down:
-            if index - column + columns <= last {
-                select(index: min(index + columns, last))
+            if rows[row].contains(index + 1) { select(index: index + 1) }
+        case .up, .down:
+            let next = row + (direction == .up ? -1 : 1)
+            if rows.indices.contains(next) {
+                select(index: min(rows[next].lowerBound + column, rows[next].upperBound - 1))
             }
         }
         return true
@@ -293,7 +330,7 @@ final class LauncherSession {
             matches = FuzzySearch.matches(for: query, among: apps)
             selectedIndex = matches.indices.first
         } else {
-            matches = showsAllApps ? apps : recentApps
+            matches = showsAllApps ? allSections.flatMap(\.apps) : recentApps
         }
     }
 }
@@ -617,15 +654,31 @@ struct LauncherView: View {
 
         return ScrollViewReader { reader in
             ScrollView {
-                LazyVGrid(columns: columns, spacing: LauncherLayout.gridSpacing) {
-                    ForEach(session.matches, id: \.url) { app in
-                        gridCell(app)
+                VStack(spacing: LauncherLayout.gridSpacing) {
+                    ForEach(session.gridSections, id: \.heading) { section in
+                        if let heading = section.heading {
+                            VStack(alignment: .leading, spacing: 6) {
+                                if session.gridSections.count > 1 { Divider() }
+                                Text(heading)
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(height: LauncherLayout.gridHeadingHeight)
+                        }
+                        LazyVGrid(columns: columns, spacing: LauncherLayout.gridSpacing) {
+                            ForEach(section.apps, id: \.url) { app in
+                                gridCell(app)
+                            }
+                        }
+                        .frame(height: section.height, alignment: .top)
                     }
                 }
                 .padding(.horizontal, LauncherLayout.selectionInset)
                 .id(top)
             }
-            .frame(height: LauncherLayout.gridHeight(items: session.matches.count))
+            .frame(height: session.gridHeight)
             .onChange(of: session.selectedApp?.url) { _, url in
                 if let url {
                     reader.scrollTo(url)
@@ -684,7 +737,6 @@ struct LauncherView: View {
         .focusable(false)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityHint(shortcut.map { "Press Command-\($0) to open" } ?? "")
-        .help("\(app.name) (\(appLocation(app)))")
     }
 
     @ViewBuilder
@@ -703,9 +755,5 @@ struct LauncherView: View {
             .aspectRatio(contentMode: .fit)
             .frame(width: size, height: size)
             .accessibilityHidden(true)
-    }
-
-    private func appLocation(_ app: LaunchableApp) -> String {
-        (app.url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
     }
 }

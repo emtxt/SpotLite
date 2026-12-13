@@ -175,6 +175,7 @@ final class RecentApps {
     }
 
     func record(_ app: LaunchableApp) {
+        guard app.category != nil else { return }
         let path = app.url.path
         let updated = [path] + paths.filter { $0 != path }
         paths = Array(updated.prefix(LauncherLayout.gridColumns))

@@ -76,6 +76,7 @@ struct LauncherSessionTests {
         let apps = (1...(LauncherLayout.gridColumns + 2)).map { app("App \($0)") }
         for app in apps { history.record(app) }
         history.record(apps[apps.count - 2])
+        history.record(LaunchableApp(name: "Helper", url: URL(filePath: "/Applications/Helper.app"), backgroundOnly: true))
 
         let expected = [apps[apps.count - 2], apps[apps.count - 1]]
             + Array(apps.dropLast(2).reversed().prefix(LauncherLayout.gridColumns - 2))
@@ -144,6 +145,58 @@ struct LauncherSessionTests {
         #expect(session.beginLaunch() == notes)
         session.failLaunch(notes)
         #expect(session.statusMessage == "Couldn’t open this app")
+    }
+
+    @Test func finderAndRegularAppsShareASectionWhileAuxiliaryAppsRequireSearch() {
+        let finder = LaunchableApp(name: "Finder", url: URL(filePath: "/System/Library/CoreServices/Finder.app"))
+        let clock = LaunchableApp(name: "Clock", url: URL(filePath: "/System/Applications/Clock.app"))
+        let archive = LaunchableApp(name: "Archive Utility", url: URL(filePath: "/System/Library/CoreServices/Applications/Archive Utility.app"))
+        let safari = app("Safari")
+        let session = LauncherSession(apps: [archive, safari, finder, clock], recentAppPaths: [archive.url.path])
+        #expect(session.matches.isEmpty)
+        #expect(session.toggleAppList())
+        #expect(session.gridSections.map(\.heading) == [nil])
+        #expect(session.matches == [clock, finder, safari])
+        session.query = "archive"
+        #expect(session.beginLaunch() == archive)
+    }
+
+    @Test func allAppsGroupsByCategoryAndNavigatesPartialRows() {
+        let editor = app("Editor")
+        let writer = app("Writer")
+        let terminal = LaunchableApp(name: "Terminal", url: URL(filePath: "/System/Applications/Utilities/Terminal.app"))
+        let session = LauncherSession(apps: [writer, terminal, editor], recentAppPaths: [terminal.url.path])
+        #expect(session.gridSections.first?.heading == nil)
+        #expect(session.toggleAppList())
+        #expect(session.gridSections.map(\.heading) == [nil, "Other"])
+        #expect(session.matches == [editor, writer, terminal])
+        session.select(writer)
+        #expect(session.moveSelection(.right))
+        #expect(session.selectedApp == writer)
+        #expect(session.moveSelection(.down))
+        #expect(session.selectedApp == terminal)
+        #expect(session.moveSelection(.up))
+        #expect(session.selectedApp == editor)
+        session.query = "Terminal"
+        #expect(session.gridSections.first?.heading == nil)
+        #expect(session.matches == [terminal])
+        session.query = ""
+        #expect(session.gridSections.count == 2)
+    }
+
+    @Test func allAppsHeightCountsPartialRowsAndCapsTheViewportAtThreeRows() {
+        let terminal = LaunchableApp(name: "Terminal", url: URL(filePath: "/System/Applications/Utilities/Terminal.app"))
+        let small = LauncherSession(apps: [app("Notes"), terminal])
+        #expect(small.toggleAppList())
+        let row = LauncherLayout.gridCellHeight
+        let gap = LauncherLayout.gridSpacing
+        #expect(small.gridHeight == 2 * row + LauncherLayout.gridHeadingHeight + 2 * gap)
+
+        let apps = (1...11).map { app("App \($0)") }
+        let large = LauncherSession(apps: apps + [terminal])
+        #expect(large.toggleAppList())
+        #expect(large.gridSections.map(\.height) == [3 * row + 2 * gap, row])
+        #expect(large.gridHeight == 3 * row + 2 * gap)
     }
 
     @Test func gridArrowsFollowRowsAndColumns() {
@@ -241,7 +294,7 @@ struct LauncherSessionTests {
         #expect(statusHeight > 0)
 
         let gridHeight = fittingHeight(for: session, hostHeight: LauncherLayout.searchHeight)
-        #expect(gridHeight == statusHeight - LauncherLayout.rowHeight + LauncherLayout.gridHeight(items: 1))
+        #expect(gridHeight == statusHeight - LauncherLayout.rowHeight + LauncherLayout.gridCellHeight)
         #expect(gridHeight == fittingHeight(for: session, hostHeight: 500))
 
         session.query = "notes"

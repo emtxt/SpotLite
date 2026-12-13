@@ -46,6 +46,10 @@ SpotLite uses available entry markup to style headwords, pronunciation, senses, 
 
 SpotLite uses undocumented macOS Dictionary Services functions to enumerate sources and read markup. If source enumeration is unavailable, it displays the first match from the public API.
 
+## Open at login
+
+Enable **Open at Login** on the welcome screen or in Settings (⌘,). SpotLite starts in the background when you sign in. If the shortcut is missing or unavailable, Settings opens so you can assign one. You can also manage SpotLite in **System Settings → General → Login Items & Extensions**.
+
 ## Activation shortcut
 
 Press **⌘,** while the launcher is open, click **Change…**, and press your new shortcut. If the combination is unavailable, SpotLite keeps the current shortcut. If the saved shortcut is blocked at startup, SpotLite opens Settings so you can select a different combination or retry.

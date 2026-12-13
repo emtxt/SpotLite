@@ -51,6 +51,7 @@ final class WelcomeWindow: ShortcutRecordingPanel, NSWindowDelegate {
         host(
             VStack(alignment: .leading, spacing: 16) {
                 ActivationShortcutView(settings: settings)
+                LoginItemView()
                 SpotlightShortcutNote()
 
                 Divider()

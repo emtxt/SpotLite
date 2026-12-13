@@ -44,9 +44,14 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         settings.activateSavedShortcut()
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let launchedAtLogin = event?.eventID == kAEOpenApplication &&
+            event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: Self.welcomeShownKey) {
-            presentStartupWindow()
+            if !launchedAtLogin || !settings.isActive {
+                presentStartupWindow()
+            }
         } else {
             let welcome = WelcomeWindow(settings: settings) { [weak self] in
                 guard let self else { return }

@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 
 class ShortcutRecordingPanel: NSPanel {
@@ -94,6 +95,7 @@ private struct ShortcutSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ActivationShortcutView(settings: settings)
+            LoginItemView()
 
             Button("Clear Recent Apps", action: recentApps.clear)
                 .buttonStyle(.glass)
@@ -102,6 +104,46 @@ private struct ShortcutSettingsView: View {
             Divider()
             SpotlightShortcutNote()
         }
+    }
+}
+
+struct LoginItemView: View {
+    @State private var status = SMAppService.mainApp.status
+    @State private var errorMessage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if status == .requiresApproval {
+                Button("Allow Open at Login in System Settings…") {
+                    SMAppService.openSystemSettingsLoginItems()
+                }
+            } else {
+                Toggle("Open at Login", isOn: Binding(
+                    get: { status == .enabled },
+                    set: setEnabled
+                ))
+            }
+            if let errorMessage {
+                Text(errorMessage).font(.callout).foregroundStyle(.red)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            status = SMAppService.mainApp.status
+        }
+    }
+
+    private func setEnabled(_ enabled: Bool) {
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        status = SMAppService.mainApp.status
     }
 }
 

@@ -10,10 +10,10 @@ On first launch, the welcome screen includes a guide and lets you choose an acti
 
 ## Install with Homebrew
 
-SpotLite requires an Apple silicon Mac with macOS 27 or later.
+SpotLite requires an Apple Silicon Mac with macOS 27 or later.
 
 ```sh
-brew install --cask emtxt/tap/spotlite
+brew install emtxt/tap/spotlite
 ```
 
 The release is ad hoc signed and unnotarized. Open SpotLite from Applications. If macOS blocks it, open **System Settings → Privacy & Security** and choose **Open Anyway** if you trust the release. [Apple’s instructions for approving an app](https://support.apple.com/en-us/102445)

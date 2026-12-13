@@ -52,28 +52,41 @@ Press **⌘,** while the launcher is open, click **Change…**, and press your n
 
 To use **⌘Space** with SpotLite, you may need to free it up first. In **System Settings → Keyboard → Keyboard Shortcuts → Spotlight**, uncheck **Show Spotlight search**. Return to SpotLite Settings and click **Retry Saved Shortcut** if the saved shortcut was blocked.
 
-## Build and run
+## Build, test, and verify
 
-Use Xcode 27.2 for the macOS 27.2 SDK. The app builds with Xcode’s bundled compiler and was verified with Swift 6.4.3.
-
-```sh
-./scripts/build.sh
-open .build/bundles/debug/SpotLite.app
-```
-
-The build script compiles the debug configuration once, runs the unit tests, and packages the resulting executable in an ad hoc signed macOS app bundle. SpotLite registers your chosen activation shortcut for as long as the app is running.
-
-SpotLite builds with App Sandbox enabled by default. It discovers apps in `/Applications`, the system Applications folders, and `~/Applications`. A read-only sandbox entitlement covers `~/Applications` so discovery works automatically. Currency conversion uses outgoing network access. For an unsandboxed diagnostic build, run `SPOTLITE_APP_SANDBOX=0 ./scripts/build.sh`.
-
-## Install in Applications
+Use Xcode 27.2 for the macOS 27.2 SDK and the system Python 3.9. The app was verified with Swift 6.4.3.
 
 ```sh
-./scripts/deploy.sh
+./scripts/build.py
 ```
 
-The deploy script builds the release configuration without running tests, then replaces `~/Applications/SpotLite.app` with that build. If SpotLite was running, the script stops it after installation and opens the new copy once the old process has exited.
+SwiftPM builds the debug executable while running the unit tests. The script packages it in `.build/bundles/debug/SpotLite.app`, signs it ad hoc, and verifies the signature. You can repeat this command without installing, launching, or stopping SpotLite. Pass Swift options after `--`.
 
-To clear SpotLite’s saved settings during deployment, run `./scripts/deploy.sh --reset-settings`. This clears the activation shortcut, recent apps, and welcome-screen state. The welcome screen appears the next time SpotLite opens.
+SpotLite builds with App Sandbox enabled by default. It discovers apps in `/Applications`, the system Applications folders, and `~/Applications`. A read-only sandbox entitlement covers `~/Applications` so discovery works automatically. Currency conversion uses outgoing network access. For an unsandboxed diagnostic build, run `./scripts/build.py --no-sandbox`.
+
+## Install and run locally
+
+```sh
+./scripts/build.py deploy
+```
+
+This builds and verifies a release bundle without running tests, stops any running SpotLite instance, replaces `~/Applications/SpotLite.app`, and launches the new copy.
+
+Use `./scripts/build.py deploy --no-sandbox` for local diagnostics. Add `--reset-settings` to clear the activation shortcut, recent apps, and welcome-screen state before launch.
+
+## Release SpotLite
+
+Use the system Python 3.9 and clean `main` checkouts of SpotLite and the Homebrew tap. The script finds the tap with `brew --repo emtxt/tap`. Set `SPOTLITE_TAP_DIR` to use another checkout.
+
+```sh
+./scripts/release.py bump 1.1
+./scripts/release.py build
+./scripts/release.py publish
+```
+
+1. `bump` accepts a higher version such as `1.1` or `1.0.1`. It updates both version fields in `Resources/Info.plist`, commits `Bump SpotLite to 1.1`, and creates the annotated tag `v1.1`.
+2. `build` packages the tagged, sandboxed Apple Silicon app in `.build/releases/<version>/SpotLite-<version>-arm64.zip`, prints its SHA-256, and commits the version and checksum to the local tap. Pass Swift build options after `--`. Review both repositories before publishing.
+3. Only `publish` changes the remotes. Sign in with `gh auth login` first. It pushes SpotLite's `main` and tag to `origin`, creates a GitHub release with generated notes and the existing ZIP, downloads and verifies the published ZIP, then pushes the tap's `main` to its `origin`. If the tap push fails, retry `publish` with the same ZIP.
 
 ## Unit tests
 
